@@ -1,0 +1,6 @@
+{
+  "name": "Afrail Fragrance",
+  "description": "Afrail Fragrance — Modern luxury perfumery crafting dark botanical, oud, and amber extrait de parfum collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
