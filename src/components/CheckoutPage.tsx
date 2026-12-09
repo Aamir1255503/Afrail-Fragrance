@@ -1,7 +1,7 @@
 import { ArrowLeft, CheckCircle2, Minus, Plus, Trash2, ShieldCheck } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { BRAND_CONFIG } from '../data/storeData';
-import { createOrder, validatePromoCode } from '../services/api';
+import { createOrder } from '../services/api';
 import { BagItem, CreateOrderResponse, Perfume } from '../types/store';
 import { PerfumeImage } from './PerfumeImage';
 
@@ -31,58 +31,24 @@ export function CheckoutPage({
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
 
-  const [deliveryTier, setDeliveryTier] = useState<'standard' | 'priority'>('standard');
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'card'>('cod');
   const [cardLastFour, setCardLastFour] = useState('');
-
-  const [promoInput, setPromoInput] = useState('');
-  const [promoDiscount, setPromoDiscount] = useState(0);
-  const [appliedPromoCode, setAppliedPromoCode] = useState('');
-  const [promoMessage, setPromoMessage] = useState('');
-  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [receipt, setReceipt] = useState<CreateOrderResponse | null>(null);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const discount = appliedPromoCode ? Math.min(subtotal, promoDiscount || Math.round(subtotal * 0.1)) : 0;
-  const discountedSubtotal = Math.max(0, subtotal - discount);
+  const discount = 0;
 
   const shippingFee =
     items.length === 0
       ? 0
-      : deliveryTier === 'priority'
-      ? BRAND_CONFIG.priorityShippingFee
-      : discountedSubtotal >= BRAND_CONFIG.freeShippingThreshold
+      : subtotal >= BRAND_CONFIG.freeShippingThreshold
       ? 0
       : BRAND_CONFIG.standardShippingFee;
 
-  const total = discountedSubtotal + shippingFee;
-
-  const handleApplyPromo = async () => {
-    const code = promoInput.trim().toUpperCase();
-    if (!code) return;
-    setIsValidatingPromo(true);
-    setPromoMessage('');
-    try {
-      const res = await validatePromoCode({ code, subtotal });
-      if (res.valid) {
-        setAppliedPromoCode(res.code);
-        setPromoDiscount(res.discountAmount);
-      } else {
-        setAppliedPromoCode('');
-        setPromoDiscount(0);
-      }
-      setPromoMessage(res.message);
-    } catch (err) {
-      setAppliedPromoCode('');
-      setPromoDiscount(0);
-      setPromoMessage(err instanceof Error ? err.message : 'Unable to verify promo code.');
-    } finally {
-      setIsValidatingPromo(false);
-    }
-  };
+  const total = subtotal + shippingFee;
 
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
@@ -117,10 +83,9 @@ export function CheckoutPage({
           streetAddress: streetAddress.trim(),
           city: city.trim(),
           postalCode: postalCode.trim(),
-          deliveryTier,
+          deliveryTier: 'standard',
           paymentMethod,
           cardLastFour: paymentMethod === 'card' ? cardLastFour.trim().slice(-4) : undefined,
-          promoCode: appliedPromoCode || undefined,
           items: items.map((item) => ({
             perfumeId: item.perfumeId,
             name: item.name,
@@ -423,60 +388,10 @@ export function CheckoutPage({
                 </div>
               </div>
 
-              {/* Delivery Speed */}
-              <div className="p-6 sm:p-7 bg-[#0B110A] border border-[#D6DADC]/14 rounded-xl space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#F3F5F2]">
-                  2. Delivery Method
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryTier('standard')}
-                    className={`p-4 text-left rounded-lg border transition-colors cursor-pointer ${
-                      deliveryTier === 'standard'
-                        ? 'bg-[#182414] border-[#A6D472]/65'
-                        : 'bg-[#040504] border-[#D6DADC]/14 hover:border-[#D6DADC]/30'
-                    }`}
-                  >
-                    <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm font-semibold text-[#F3F5F2]">Standard Courier</span>
-                      <span className="text-xs font-semibold text-[#A6D472] tabular-nums">
-                        {discountedSubtotal >= BRAND_CONFIG.freeShippingThreshold
-                          ? 'Free'
-                          : `${BRAND_CONFIG.currencySymbol}${BRAND_CONFIG.standardShippingFee}`}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#A6B0A4]">
-                      3–5 business days · Free over {BRAND_CONFIG.currencySymbol}
-                      {BRAND_CONFIG.freeShippingThreshold}
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryTier('priority')}
-                    className={`p-4 text-left rounded-lg border transition-colors cursor-pointer ${
-                      deliveryTier === 'priority'
-                        ? 'bg-[#182414] border-[#A6D472]/65'
-                        : 'bg-[#040504] border-[#D6DADC]/14 hover:border-[#D6DADC]/30'
-                    }`}
-                  >
-                    <div className="flex justify-between items-baseline mb-1">
-                      <span className="text-sm font-semibold text-[#F3F5F2]">Priority Air Express</span>
-                      <span className="text-xs font-semibold text-[#D6DADC] tabular-nums">
-                        {BRAND_CONFIG.currencySymbol}
-                        {BRAND_CONFIG.priorityShippingFee}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#A6B0A4]">1–2 business days · Temperature-shielded</p>
-                  </button>
-                </div>
-              </div>
-
               {/* Payment Method */}
               <div className="p-6 sm:p-7 bg-[#0B110A] border border-[#D6DADC]/14 rounded-xl space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#F3F5F2]">
-                  3. Payment Option
+                  2. Payment Option
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
@@ -608,34 +523,6 @@ export function CheckoutPage({
                 ))}
               </div>
 
-              {/* Promo Code */}
-              <div className="pt-2 border-t border-[#D6DADC]/12">
-                <label htmlFor="promo-code" className="block text-xs text-[#A6B0A4] mb-1.5">
-                  Privilege Code (Use <span className="text-[#A6D472] font-medium">{BRAND_CONFIG.defaultPromoCode}</span>)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="promo-code"
-                    type="text"
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder={BRAND_CONFIG.defaultPromoCode}
-                    className="flex-1 px-3 py-2 text-xs bg-[#040504] text-[#F3F5F2] placeholder:text-[#717C6F] border border-[#D6DADC]/18 rounded-md focus:outline-none focus:border-[#A6D472] uppercase"
-                  />
-                  <button
-                    type="button"
-                    disabled={isValidatingPromo}
-                    onClick={handleApplyPromo}
-                    className="px-4 py-2 text-xs font-medium bg-[#182414] hover:bg-[#2F4E1E] text-[#A6D472] border border-[#A6D472]/35 rounded-md transition-colors cursor-pointer disabled:opacity-60"
-                  >
-                    {isValidatingPromo ? 'Checking...' : 'Apply'}
-                  </button>
-                </div>
-                {promoMessage && (
-                  <p className="text-xs mt-1.5 text-[#A6D472]">{promoMessage}</p>
-                )}
-              </div>
-
               {/* Totals */}
               <div className="space-y-2 pt-3 border-t border-[#D6DADC]/12 text-sm">
                 <div className="flex justify-between text-[#A6B0A4]">
@@ -645,15 +532,6 @@ export function CheckoutPage({
                     {subtotal}
                   </span>
                 </div>
-                {discount > 0 && (
-                  <div className="flex justify-between text-[#A6D472]">
-                    <span>Privilege Discount</span>
-                    <span className="tabular-nums">
-                      -{BRAND_CONFIG.currencySymbol}
-                      {discount}
-                    </span>
-                  </div>
-                )}
                 <div className="flex justify-between text-[#A6B0A4]">
                   <span>Shipping</span>
                   <span className="tabular-nums text-[#F3F5F2]">
